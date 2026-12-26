@@ -1,0 +1,929 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <title>過去問点数ダッシュボード</title>
+  <link rel="icon" type="image/jpeg" href="./IMG_3128.jpeg">
+  <link rel="apple-touch-icon" href="./IMG_3128.jpeg">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700;800&family=Noto+Sans+JP:wght@400;500;600;700&family=Yuji+Syuku&display=swap" rel="stylesheet">
+  <style>
+    body {
+      font-family: 'Noto Sans JP', 'Inter', -apple-system, BlinkMacSystemFont, 'Hiragino Sans', sans-serif;
+      padding-bottom: env(safe-area-inset-bottom);
+      -webkit-tap-highlight-color: transparent;
+      background-color: #09090b;
+      background-image:
+        radial-gradient(at 12% 0%, rgba(99, 102, 241, 0.2) 0px, transparent 50%),
+        radial-gradient(at 88% 10%, rgba(245, 158, 11, 0.16) 0px, transparent 48%),
+        radial-gradient(at 50% 95%, rgba(16, 185, 129, 0.12) 0px, transparent 58%);
+      background-attachment: fixed;
+    }
+    .font-score {
+      font-family: 'Inter', 'Noto Sans JP', sans-serif;
+      letter-spacing: -0.025em;
+      line-height: 1.05;
+      font-variant-numeric: tabular-nums lining-nums;
+    }
+    .font-display {
+      font-family: 'Yuji Syuku', 'HGS行書体', 'DFGyousho-W5', 'Shippori Mincho', serif;
+      letter-spacing: 0.06em;
+      line-height: 1.35;
+    }
+    .glass-card {
+      position: relative;
+      background: linear-gradient(155deg, rgba(24, 24, 32, 0.9) 0%, rgba(11, 11, 15, 0.96) 100%);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border: 1px solid rgba(251, 191, 36, 0.22);
+      box-shadow:
+        0 20px 50px -22px rgba(0, 0, 0, 0.9),
+        0 0 0 1px rgba(129, 140, 248, 0.08) inset;
+    }
+    .glass-card::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      border-radius: inherit;
+      padding: 1px;
+      background: linear-gradient(135deg, rgba(253, 230, 138, 0.34), rgba(129, 140, 248, 0.16), rgba(52, 211, 153, 0.18));
+      -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+      -webkit-mask-composite: xor;
+      mask-composite: exclude;
+      pointer-events: none;
+    }
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+  </style>
+</head>
+<body class="text-stone-50 min-h-screen antialiased selection:bg-amber-400/25 selection:text-amber-200">
+  <div class="max-w-5xl mx-auto px-3 sm:px-6 py-5 sm:py-8 space-y-4 sm:space-y-5">
+
+    <!-- ヘッダー -->
+    <header class="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-3 pb-3 border-b border-amber-200/15">
+      <div>
+        <p class="text-[11px] uppercase tracking-[0.22em] text-amber-300 font-semibold">Private Archive</p>
+        <h1 class="mt-1 font-display text-2xl sm:text-3xl font-bold bg-gradient-to-r from-amber-100 via-indigo-200 to-emerald-200 bg-clip-text text-transparent">
+          過去問点数ダッシュボード
+        </h1>
+        <p class="mt-1 text-xs sm:text-sm text-stone-300">数学（青）・英語（オレンジ）・国語（緑）の推移と集計</p>
+      </div>
+      <div class="flex items-center gap-2">
+        <button id="btnClearAll" type="button" class="rounded-xl border border-rose-400/30 bg-zinc-900/90 px-4 py-2 text-xs font-semibold tracking-wide text-rose-200 hover:bg-rose-500/15 hover:border-rose-400/50 active:scale-95 transition">
+          全データを消去
+        </button>
+      </div>
+    </header>
+
+    <!-- サマリーカード -->
+    <section class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-3.5">
+      <div class="glass-card rounded-2xl p-4 relative overflow-hidden">
+        <div class="absolute -right-5 -top-5 w-20 h-20 rounded-full bg-amber-300/10 blur-2xl"></div>
+        <p class="text-xs font-semibold tracking-wide text-amber-200">表示件数</p>
+        <p id="statCount" class="mt-2 font-score text-3xl sm:text-4xl font-extrabold tabular-nums text-white">0</p>
+      </div>
+      <div class="glass-card rounded-2xl p-4 relative overflow-hidden !border-blue-400/30">
+        <div class="absolute -right-5 -top-5 w-20 h-20 rounded-full bg-blue-500/15 blur-2xl"></div>
+        <p class="text-xs font-semibold tracking-wide text-blue-300">数学 平均</p>
+        <p id="statMath" class="mt-2 font-score text-3xl sm:text-4xl font-extrabold tabular-nums text-blue-50">-</p>
+      </div>
+      <div class="glass-card rounded-2xl p-4 relative overflow-hidden !border-orange-400/30">
+        <div class="absolute -right-5 -top-5 w-20 h-20 rounded-full bg-orange-500/15 blur-2xl"></div>
+        <p class="text-xs font-semibold tracking-wide text-orange-300">英語 平均</p>
+        <p id="statEnglish" class="mt-2 font-score text-3xl sm:text-4xl font-extrabold tabular-nums text-orange-50">-</p>
+      </div>
+      <div class="glass-card rounded-2xl p-4 relative overflow-hidden !border-emerald-400/30">
+        <div class="absolute -right-5 -top-5 w-20 h-20 rounded-full bg-emerald-500/15 blur-2xl"></div>
+        <p class="text-xs font-semibold tracking-wide text-emerald-300">国語 平均</p>
+        <p id="statJapanese" class="mt-2 font-score text-3xl sm:text-4xl font-extrabold tabular-nums text-emerald-50">-</p>
+      </div>
+    </section>
+
+    <!-- 入試カウントダウンバナー -->
+    <section class="glass-card rounded-2xl px-4 py-3 sm:px-5 sm:py-3.5 relative overflow-hidden flex flex-wrap items-center justify-between gap-3 !border-amber-300/35">
+      <div class="absolute -left-8 -bottom-8 w-28 h-28 rounded-full bg-amber-400/15 blur-2xl pointer-events-none"></div>
+      <div class="flex items-center gap-3 min-w-0">
+        <span class="relative inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-amber-200/60 bg-gradient-to-br from-amber-300/25 via-amber-500/15 to-zinc-950 font-display text-sm font-bold tracking-widest text-amber-100 shadow-[0_0_20px_rgba(251,191,36,0.28),inset_0_1px_0_rgba(255,255,255,0.25)]">決戦</span>
+        <div class="min-w-0">
+          <p class="font-display text-sm sm:text-base font-bold text-amber-100 truncate">入試本番まで（1/26）</p>
+          <p id="examCountdownSub" class="text-[11px] sm:text-xs text-stone-300">入試日：1月26日</p>
+        </div>
+      </div>
+      <div class="flex items-baseline gap-1.5 shrink-0">
+        <span class="text-xs font-semibold tracking-wider text-amber-200/90">あと</span>
+        <span id="examCountdownDays" class="font-score text-2xl sm:text-4xl font-extrabold tabular-nums bg-gradient-to-r from-amber-200 via-yellow-300 to-amber-400 bg-clip-text text-transparent">-</span>
+      </div>
+    </section>
+
+    <!-- 年度クイック切替チップ & フィルター -->
+    <section class="glass-card rounded-2xl p-3.5 sm:p-4 space-y-3">
+      <div class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5" id="yearChips">
+        <!-- JSで動的生成 -->
+      </div>
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+        <div>
+          <label for="filterYear" class="block text-xs font-medium text-stone-300 mb-1">年度</label>
+          <select id="filterYear" class="w-full rounded-xl border border-amber-200/20 bg-zinc-950/95 px-3 py-2 text-base sm:text-sm font-medium text-white focus:border-amber-300/60 focus:ring-2 focus:ring-amber-300/15 focus:outline-none transition">
+            <option value="all">すべて</option>
+          </select>
+        </div>
+        <div>
+          <label for="filterSubject" class="block text-xs font-medium text-stone-300 mb-1">教科</label>
+          <select id="filterSubject" class="w-full rounded-xl border border-amber-200/20 bg-zinc-950/95 px-3 py-2 text-base sm:text-sm font-medium text-white focus:border-amber-300/60 focus:ring-2 focus:ring-amber-300/15 focus:outline-none transition">
+            <option value="all">すべて</option>
+            <option value="数学">数学</option>
+            <option value="英語">英語</option>
+            <option value="国語">国語</option>
+          </select>
+        </div>
+        <div>
+          <label for="chartType" class="block text-xs font-medium text-stone-300 mb-1">グラフ種類</label>
+          <select id="chartType" class="w-full rounded-xl border border-amber-200/20 bg-zinc-950/95 px-3 py-2 text-base sm:text-sm font-medium text-white focus:border-amber-300/60 focus:ring-2 focus:ring-amber-300/15 focus:outline-none transition">
+            <option value="line">折れ線</option>
+            <option value="bar">棒グラフ</option>
+          </select>
+        </div>
+        <div>
+          <label for="yMaxSelect" class="block text-xs font-medium text-stone-300 mb-1">満点（縦軸）</label>
+          <select id="yMaxSelect" class="w-full rounded-xl border border-amber-200/20 bg-zinc-950/95 px-3 py-2 text-base sm:text-sm font-medium text-white focus:border-amber-300/60 focus:ring-2 focus:ring-amber-300/15 focus:outline-none transition">
+            <option value="60">60点</option>
+            <option value="100">100点</option>
+            <option value="auto">自動</option>
+          </select>
+        </div>
+      </div>
+    </section>
+
+    <!-- グラフエリア -->
+    <section class="glass-card rounded-2xl p-4 sm:p-5">
+      <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+        <div>
+          <h2 class="font-display text-base sm:text-lg font-bold text-white">教科別スコア推移</h2>
+          <p class="text-xs text-stone-300">日付順</p>
+        </div>
+        <div class="flex items-center gap-2 text-xs font-semibold">
+          <span class="inline-flex items-center gap-1.5 rounded-full border border-blue-400/35 bg-blue-500/15 px-2.5 py-1 text-blue-200"><span class="inline-block w-2 h-2 rounded-full bg-[#3b82f6]"></span>数学</span>
+          <span class="inline-flex items-center gap-1.5 rounded-full border border-orange-400/35 bg-orange-500/15 px-2.5 py-1 text-orange-200"><span class="inline-block w-2 h-2 rounded-full bg-[#fb923c]"></span>英語</span>
+          <span class="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/35 bg-emerald-500/15 px-2.5 py-1 text-emerald-200"><span class="inline-block w-2 h-2 rounded-full bg-[#34d399]"></span>国語</span>
+        </div>
+      </div>
+      <div class="relative w-full h-80 sm:h-[420px]">
+        <canvas id="scoreChart" style="touch-action: pan-y;"></canvas>
+      </div>
+    </section>
+
+    <!-- データを1件追加（折りたたみ） -->
+    <details class="glass-card rounded-2xl group" open>
+      <summary class="cursor-pointer list-none flex items-center justify-between px-4 py-3.5 sm:px-5 font-semibold text-sm sm:text-base text-white select-none">
+        <span class="flex items-center gap-2"><span class="inline-flex h-5 w-5 items-center justify-center rounded-md border border-amber-300/40 bg-amber-400/15 text-amber-200 text-xs font-bold">＋</span> データを1件追加</span>
+        <span class="text-amber-200/70 text-xs group-open:rotate-180 transition-transform">▼</span>
+      </summary>
+      <form id="addForm" class="px-4 pb-4 sm:px-5 sm:pb-5 pt-2 border-t border-amber-200/10 grid grid-cols-2 sm:grid-cols-6 gap-2.5">
+        <div class="col-span-1">
+          <label for="inputYear" class="block text-xs font-medium text-stone-300 mb-1">年度</label>
+          <select id="inputYear" required class="w-full rounded-xl border border-amber-200/20 bg-zinc-950 px-3 py-2 text-base sm:text-sm text-white focus:border-amber-300/60 focus:outline-none"></select>
+        </div>
+        <div class="col-span-1">
+          <label for="inputDate" class="block text-xs font-medium text-stone-300 mb-1">日付</label>
+          <input id="inputDate" type="text" placeholder="12/26" required class="w-full rounded-xl border border-amber-200/20 bg-zinc-950 px-3 py-2 text-base sm:text-sm text-white focus:border-amber-300/60 focus:outline-none">
+        </div>
+        <div class="col-span-1">
+          <label for="inputTestName" class="block text-xs font-medium text-stone-300 mb-1">テスト名</label>
+          <input id="inputTestName" type="text" value="過去問" required class="w-full rounded-xl border border-amber-200/20 bg-zinc-950 px-3 py-2 text-base sm:text-sm text-white focus:border-amber-300/60 focus:outline-none">
+        </div>
+        <div class="col-span-1">
+          <label for="inputSubject" class="block text-xs font-medium text-stone-300 mb-1">教科</label>
+          <select id="inputSubject" required class="w-full rounded-xl border border-amber-200/20 bg-zinc-950 px-3 py-2 text-base sm:text-sm text-white focus:border-amber-300/60 focus:outline-none">
+            <option value="数学">数学</option>
+            <option value="英語">英語</option>
+            <option value="国語">国語</option>
+          </select>
+        </div>
+        <div class="col-span-1">
+          <label for="inputScore" class="block text-xs font-medium text-stone-300 mb-1">点数</label>
+          <input id="inputScore" type="number" min="0" max="100" placeholder="45" required class="w-full rounded-xl border border-amber-200/20 bg-zinc-950 px-3 py-2 text-base sm:text-sm text-white focus:border-amber-300/60 focus:outline-none">
+        </div>
+        <div class="col-span-1 flex items-end">
+          <button type="submit" class="w-full rounded-xl bg-gradient-to-r from-amber-300 via-amber-400 to-yellow-500 hover:brightness-105 active:scale-95 py-2.5 sm:py-2 text-sm font-bold text-zinc-950 shadow-md shadow-amber-900/30 transition">
+            追加する
+          </button>
+        </div>
+      </form>
+    </details>
+
+    <!-- CSV貼り付け（折りたたみ） -->
+    <details class="glass-card rounded-2xl group">
+      <summary class="cursor-pointer list-none flex items-center justify-between px-4 py-3.5 sm:px-5 font-semibold text-sm sm:text-base text-white select-none">
+        <span>CSVテキストで一括取り込み</span>
+        <span class="text-amber-200/70 text-xs group-open:rotate-180 transition-transform">▼</span>
+      </summary>
+      <div class="px-4 pb-4 sm:px-5 sm:pb-5 pt-2 border-t border-amber-200/10 space-y-2.5">
+        <textarea id="csvInput" rows="5" placeholder="年度,日付,テスト名,教科,点数&#10;令和8年度,12/26,過去問,数学,48" class="w-full rounded-xl border border-amber-200/20 bg-zinc-950 p-3 text-base sm:text-xs font-mono text-stone-100 focus:border-amber-300/60 focus:outline-none"></textarea>
+        <div class="flex flex-wrap gap-2">
+          <button id="btnImportAppend" type="button" class="rounded-xl bg-gradient-to-r from-emerald-400 to-teal-400 hover:brightness-105 active:scale-95 px-4 py-2 text-xs font-bold text-zinc-950 transition">
+            追記して取り込む
+          </button>
+          <button id="btnImportReplace" type="button" class="rounded-xl border border-amber-200/25 bg-zinc-900 hover:bg-zinc-800 active:scale-95 px-4 py-2 text-xs font-semibold text-stone-100 transition">
+            すべて置き換える
+          </button>
+        </div>
+      </div>
+    </details>
+
+    <!-- データ一覧（スマホはカード・PCはスコアバー付きテーブル） -->
+    <section class="glass-card rounded-2xl overflow-hidden">
+      <div class="flex items-center justify-between px-4 py-3.5 sm:px-5 border-b border-amber-200/10">
+        <h2 class="font-display text-base sm:text-lg font-bold text-white">データ一覧</h2>
+        <span id="tableCountLabel" class="rounded-full border border-amber-300/30 bg-amber-400/15 px-2.5 py-0.5 text-xs font-semibold tabular-nums text-amber-200">0件</span>
+      </div>
+
+      <!-- モバイル用カード一覧 -->
+      <div id="cardList" class="md:hidden divide-y divide-stone-800/80"></div>
+
+      <!-- PC用テーブル一覧 -->
+      <div class="hidden md:block overflow-x-auto">
+        <table class="w-full text-left text-sm">
+          <thead class="bg-zinc-950/95 text-xs font-semibold tracking-wide text-amber-200 border-b border-amber-200/15">
+            <tr>
+              <th class="px-4 py-3 w-12">#</th>
+              <th class="px-4 py-3">年度</th>
+              <th class="px-4 py-3">日付</th>
+              <th class="px-4 py-3">テスト名</th>
+              <th class="px-4 py-3">教科</th>
+              <th class="px-4 py-3 text-right">点数</th>
+              <th class="px-4 py-3 w-36">スコア</th>
+              <th class="px-4 py-3 text-center w-20">操作</th>
+            </tr>
+          </thead>
+          <tbody id="tableBody" class="divide-y divide-stone-800/80"></tbody>
+        </table>
+      </div>
+    </section>
+
+  </div>
+
+  <!-- トースト通知 -->
+  <div id="toast" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 rounded-full bg-zinc-900/95 border border-amber-300/40 px-4 py-2 text-xs font-semibold text-amber-100 shadow-xl opacity-0 pointer-events-none transition-opacity duration-200"></div>
+
+  <script>
+    const STORAGE_KEY = 'kakomon_dashboard_records_friend_v1';
+    const BACKUP_KEY = 'kakomon_dashboard_records_friend_backup_v1';
+    const DEFAULT_YEARS = ['令和5年度', '令和6年度', '令和7年度', '令和8年度'];
+
+    const SUBJECT_COLORS = {
+      '数学': '#2563eb',
+      '英語': '#f97316',
+      '国語': '#16a34a'
+    };
+
+    const state = {
+      records: [],
+      filterYear: 'all',
+      filterSubject: 'all',
+      chartType: 'line',
+      yMax: '60'
+    };
+
+    let chartInstance = null;
+    let toastTimer = null;
+
+    function uid() {
+      return Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function showToast(message) {
+      const el = document.getElementById('toast');
+      el.textContent = message;
+      el.classList.remove('opacity-0');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        el.classList.add('opacity-0');
+      }, 2200);
+    }
+
+    function parseYearNum(yearStr) {
+      const m = String(yearStr || '').match(/(\d+)/);
+      return m ? parseInt(m[1], 10) : 0;
+    }
+
+    function parseDateNum(dateStr) {
+      const m = String(dateStr || '').match(/(\d{1,2})\/(\d{1,2})/);
+      if (!m) return 0;
+      const month = parseInt(m[1], 10);
+      const day = parseInt(m[2], 10);
+      const sortMonth = month < 4 ? month + 12 : month;
+      return sortMonth * 100 + day;
+    }
+
+    function parseCSV(text) {
+      const lines = String(text || '')
+        .split(/\r?\n/)
+        .map((l) => l.trim())
+        .filter((l) => l.length > 0);
+      const result = [];
+      for (const line of lines) {
+        if (line.startsWith('年度') && line.includes('点数')) continue;
+        const cols = line.split(',').map((c) => c.trim());
+        if (cols.length < 5) continue;
+        const score = Number(cols[4]);
+        if (Number.isNaN(score)) continue;
+        result.push({
+          id: uid(),
+          year: cols[0],
+          date: cols[1],
+          testName: cols[2] || '過去問',
+          subject: cols[3],
+          score
+        });
+      }
+      return result;
+    }
+
+    function loadRecords() {
+      const tryParse = (raw) => {
+        if (!raw) return null;
+        try {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed)) {
+            return parsed;
+          }
+        } catch (e) {
+          return null;
+        }
+        return null;
+      };
+
+      try {
+        const fromMain = tryParse(localStorage.getItem(STORAGE_KEY));
+        if (fromMain) {
+          state.records = fromMain;
+          return;
+        }
+        const fromBackup = tryParse(localStorage.getItem(BACKUP_KEY));
+        if (fromBackup) {
+          state.records = fromBackup;
+          saveRecords();
+          return;
+        }
+      } catch (e) {
+        // ignore storage errors
+      }
+
+      try {
+        const fromSession = tryParse(sessionStorage.getItem(STORAGE_KEY));
+        if (fromSession) {
+          state.records = fromSession;
+          saveRecords();
+          return;
+        }
+      } catch (e) {
+        // ignore storage errors
+      }
+
+      try {
+        if (window.name && window.name.startsWith('KAKOMON_FRIEND_DATA:')) {
+          const fromName = tryParse(window.name.slice('KAKOMON_FRIEND_DATA:'.length));
+          if (fromName) {
+            state.records = fromName;
+            saveRecords();
+            return;
+          }
+        }
+      } catch (e) {
+        // ignore
+      }
+
+      state.records = [];
+    }
+
+    function saveRecords() {
+      const payload = JSON.stringify(state.records);
+      let saved = false;
+      try {
+        localStorage.setItem(STORAGE_KEY, payload);
+        localStorage.setItem(BACKUP_KEY, payload);
+        saved = true;
+      } catch (e) {
+        // ignore storage errors
+      }
+      try {
+        sessionStorage.setItem(STORAGE_KEY, payload);
+        saved = true;
+      } catch (e) {
+        // ignore storage errors
+      }
+      try {
+        window.name = 'KAKOMON_FRIEND_DATA:' + payload;
+      } catch (e) {
+        // ignore
+      }
+      return saved;
+    }
+
+    function getSortedRecords() {
+      return [...state.records].sort((a, b) => {
+        const yd = parseYearNum(a.year) - parseYearNum(b.year);
+        if (yd !== 0) return yd;
+        return parseDateNum(a.date) - parseDateNum(b.date);
+      });
+    }
+
+    function getFilteredRecords() {
+      const sorted = getSortedRecords().map((r, idx) => ({ ...r, seq: idx + 1 }));
+      return sorted.filter((r) => {
+        if (state.filterYear !== 'all' && r.year !== state.filterYear) return false;
+        if (state.filterSubject !== 'all' && r.subject !== state.filterSubject) return false;
+        return true;
+      });
+    }
+
+    function updateYearOptions() {
+      const yearsSet = new Set(DEFAULT_YEARS);
+      const countMap = {};
+      state.records.forEach((r) => {
+        if (r.year) {
+          yearsSet.add(r.year);
+          countMap[r.year] = (countMap[r.year] || 0) + 1;
+        }
+      });
+
+      const years = Array.from(yearsSet).sort((a, b) => parseYearNum(a) - parseYearNum(b));
+
+      if (state.filterYear !== 'all' && !years.includes(state.filterYear)) {
+        state.filterYear = 'all';
+      }
+
+      const filterYearEl = document.getElementById('filterYear');
+      filterYearEl.innerHTML = `<option value="all">すべて (${state.records.length})</option>`;
+      years.forEach((y) => {
+        const cnt = countMap[y] || 0;
+        if (cnt > 0 || y === state.filterYear) {
+          const opt = document.createElement('option');
+          opt.value = y;
+          opt.textContent = `${y} (${cnt})`;
+          filterYearEl.appendChild(opt);
+        }
+      });
+      filterYearEl.value = state.filterYear;
+
+      const chipsEl = document.getElementById('yearChips');
+      chipsEl.innerHTML = '';
+      const makeChip = (value, label) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        const active = state.filterYear === value;
+        btn.className = active
+          ? 'shrink-0 rounded-full bg-gradient-to-r from-amber-300 via-amber-400 to-yellow-500 px-3.5 py-1.5 text-xs font-bold text-zinc-950 shadow-md shadow-amber-900/35 transition'
+          : 'shrink-0 rounded-full border border-amber-200/20 bg-zinc-950/80 px-3.5 py-1.5 text-xs font-semibold text-stone-200 hover:border-amber-300/45 hover:text-white transition';
+        btn.textContent = label;
+        btn.addEventListener('click', () => {
+          state.filterYear = value;
+          renderAll();
+        });
+        chipsEl.appendChild(btn);
+      };
+      makeChip('all', `すべて (${state.records.length})`);
+      years.forEach((y) => {
+        if ((countMap[y] || 0) > 0) {
+          makeChip(y, `${y} (${countMap[y]})`);
+        }
+      });
+
+      const inputYearEl = document.getElementById('inputYear');
+      const prevVal = inputYearEl.value || '令和8年度';
+      inputYearEl.innerHTML = '';
+      years.forEach((y) => {
+        const opt = document.createElement('option');
+        opt.value = y;
+        opt.textContent = y;
+        inputYearEl.appendChild(opt);
+      });
+      inputYearEl.value = years.includes(prevVal) ? prevVal : '令和8年度';
+    }
+
+    function renderStats(filtered) {
+      document.getElementById('statCount').textContent = `${filtered.length}`;
+      const avg = (subj) => {
+        const list = filtered.filter((r) => r.subject === subj);
+        if (list.length === 0) return '-';
+        const sum = list.reduce((acc, r) => acc + r.score, 0);
+        return (sum / list.length).toFixed(1);
+      };
+      document.getElementById('statMath').textContent = avg('数学');
+      document.getElementById('statEnglish').textContent = avg('英語');
+      document.getElementById('statJapanese').textContent = avg('国語');
+    }
+
+    function renderExamCountdown() {
+      const daysEl = document.getElementById('examCountdownDays');
+      const subEl = document.getElementById('examCountdownSub');
+      if (!daysEl || !subEl) return;
+
+      const now = new Date();
+      let targetYear = now.getFullYear();
+      let targetDate = new Date(targetYear, 0, 26, 0, 0, 0, 0);
+      if (now >= targetDate) {
+        targetYear += 1;
+        targetDate = new Date(targetYear, 0, 26, 0, 0, 0, 0);
+      }
+
+      const diffMs = Math.max(0, targetDate - now);
+      const totalSeconds = Math.floor(diffMs / 1000);
+      const days = Math.floor(totalSeconds / 86400);
+      const hours = Math.floor((totalSeconds % 86400) / 3600);
+      const minutes = Math.floor((totalSeconds % 3600) / 60);
+      const seconds = totalSeconds % 60;
+      const pad = (n) => String(n).padStart(2, '0');
+
+      if (totalSeconds === 0) {
+        daysEl.textContent = '決戦当日';
+        subEl.textContent = `本日 ${targetYear}/1/26 が入試本番`;
+      } else {
+        daysEl.textContent = `${days}日 ${pad(hours)}時間 ${pad(minutes)}分 ${pad(seconds)}秒`;
+        subEl.textContent = `入試日：${targetYear}/1/26 0:00`;
+      }
+    }
+
+    function renderChart(filtered) {
+      const ctx = document.getElementById('scoreChart').getContext('2d');
+      if (chartInstance) {
+        chartInstance.destroy();
+      }
+
+      const chartRecords = [...filtered].sort((a, b) => {
+        const dd = parseDateNum(a.date) - parseDateNum(b.date);
+        if (dd !== 0) return dd;
+        return parseYearNum(a.year) - parseYearNum(b.year);
+      });
+
+      const slotMap = new Map();
+      chartRecords.forEach((r) => {
+        const shortYear = String(r.year || '').replace('令和', 'R').replace('年度', '');
+        const key = `${r.date}|${shortYear}`;
+        if (!slotMap.has(key)) {
+          slotMap.set(key, {
+            label: `${r.date} (${shortYear})`,
+            date: r.date,
+            year: r.year,
+            scores: {}
+          });
+        }
+        slotMap.get(key).scores[r.subject] = r.score;
+      });
+
+      const slots = Array.from(slotMap.values());
+      const labels = slots.map((s) => s.label);
+      const subjects = state.filterSubject === 'all' ? ['数学', '英語', '国語'] : [state.filterSubject];
+
+      const hexToRgba = (hex, alpha) => {
+        const clean = hex.replace('#', '');
+        const r = parseInt(clean.substring(0, 2), 16);
+        const g = parseInt(clean.substring(2, 4), 16);
+        const b = parseInt(clean.substring(4, 6), 16);
+        return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+      };
+
+      const isLine = state.chartType === 'line';
+      const chartHeight = ctx.canvas.clientHeight || 260;
+
+      const datasets = subjects.map((subj) => {
+        const baseColor = SUBJECT_COLORS[subj] || '#94a3b8';
+        let fillColor = baseColor;
+        if (isLine) {
+          const grad = ctx.createLinearGradient(0, 0, 0, chartHeight);
+          grad.addColorStop(0, hexToRgba(baseColor, 0.42));
+          grad.addColorStop(0.55, hexToRgba(baseColor, 0.12));
+          grad.addColorStop(1, hexToRgba(baseColor, 0.0));
+          fillColor = grad;
+        }
+        return {
+          label: subj,
+          data: slots.map((s) => (s.scores[subj] !== undefined ? s.scores[subj] : null)),
+          borderColor: baseColor,
+          backgroundColor: isLine ? fillColor : hexToRgba(baseColor, 0.85),
+          hoverBackgroundColor: baseColor,
+          borderWidth: isLine ? 3 : 0,
+          pointRadius: isLine ? 5.5 : 0,
+          pointHoverRadius: 10,
+          pointHitRadius: 28,
+          pointBackgroundColor: baseColor,
+          pointBorderColor: '#0f172a',
+          pointBorderWidth: 2,
+          pointHoverBorderColor: '#ffffff',
+          pointHoverBorderWidth: 2.5,
+          spanGaps: true,
+          tension: 0.35,
+          borderRadius: 8,
+          maxBarThickness: 28
+        };
+      });
+
+      const yScale = {
+        beginAtZero: true,
+        border: { display: false },
+        grid: {
+          color: 'rgba(148, 163, 184, 0.14)',
+          tickLength: 0
+        },
+        ticks: {
+          color: '#cbd5e1',
+          font: { size: 12, weight: '600' },
+          padding: 8,
+          callback: (val) => `${val}点`
+        }
+      };
+      if (state.yMax !== 'auto') {
+        yScale.max = Number(state.yMax) || 60;
+      }
+
+      chartInstance = new Chart(ctx, {
+        type: state.chartType,
+        data: { labels, datasets },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          interaction: { mode: 'nearest', axis: 'xy', intersect: false },
+          layout: {
+            padding: { top: 8, right: 8, bottom: 0, left: 0 }
+          },
+          events: ['mousemove', 'mouseout', 'click', 'touchstart', 'touchmove'],
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              backgroundColor: 'rgba(15, 23, 42, 0.96)',
+              titleColor: '#f8fafc',
+              titleFont: { size: 12, weight: '700' },
+              bodyColor: '#e2e8f0',
+              bodyFont: { size: 12, weight: '600' },
+              borderColor: 'rgba(71, 85, 105, 0.7)',
+              borderWidth: 1,
+              cornerRadius: 12,
+              padding: 12,
+              boxPadding: 6,
+              usePointStyle: true,
+              callbacks: {
+                label: (context) => {
+                  if (context.raw === null || context.raw === undefined) return null;
+                  return ` ${context.dataset.label}: ${context.raw}点`;
+                }
+              }
+            }
+          },
+          scales: {
+            x: {
+              border: { display: false },
+              grid: { display: false },
+              ticks: {
+                display: false
+              }
+            },
+            y: yScale
+          }
+        }
+      });
+    }
+
+    function renderTable(filtered) {
+      const tbody = document.getElementById('tableBody');
+      const cardList = document.getElementById('cardList');
+      document.getElementById('tableCountLabel').textContent = `${filtered.length}件`;
+      tbody.innerHTML = '';
+      if (cardList) cardList.innerHTML = '';
+
+      if (filtered.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="8" class="px-4 py-8 text-center text-sm text-stone-400">まだデータがありません。「データを1件追加」から記録しよう！</td></tr>`;
+        if (cardList) {
+          cardList.innerHTML = `<div class="px-4 py-8 text-center text-sm text-stone-400">まだデータがありません。「データを1件追加」から記録しよう！</div>`;
+        }
+        return;
+      }
+
+      const sortedByDate = [...filtered].sort((a, b) => {
+        const aNew = a.addedAt || 0;
+        const bNew = b.addedAt || 0;
+        if (aNew !== bNew) return bNew - aNew;
+        const dd = parseDateNum(b.date) - parseDateNum(a.date);
+        if (dd !== 0) return dd;
+        return parseYearNum(b.year) - parseYearNum(a.year);
+      });
+
+      const maxScore = Math.max(Number(state.yMax) || 60, 1);
+
+      sortedByDate.forEach((r) => {
+        const badgeColor =
+          r.subject === '数学'
+            ? 'bg-[#2563eb]/20 text-blue-200 border-[#2563eb]/45'
+            : r.subject === '英語'
+            ? 'bg-[#f97316]/20 text-orange-200 border-[#f97316]/45'
+            : 'bg-[#16a34a]/20 text-emerald-200 border-[#16a34a]/45';
+
+        const barColor = SUBJECT_COLORS[r.subject] || '#64748b';
+        const pct = Math.min(100, Math.max(0, Math.round((r.score / maxScore) * 100)));
+
+        if (cardList) {
+          const card = document.createElement('div');
+          card.className = 'px-4 py-3.5 flex items-center justify-between gap-3 active:bg-slate-800/50 transition';
+          card.innerHTML = `
+            <div class="min-w-0 flex-1">
+              <div class="flex items-center gap-2">
+                <span class="inline-flex items-center rounded-full border px-2 py-0.5 text-xs font-semibold ${badgeColor}">${escapeHtml(r.subject)}</span>
+                <span class="text-xs font-semibold text-stone-100">${escapeHtml(r.year)}</span>
+                <span class="text-xs text-stone-300">${escapeHtml(r.date)}</span>
+              </div>
+              <div class="mt-1.5 flex items-center gap-2">
+                <span class="text-xs text-stone-400">#${r.seq}</span>
+                <span class="text-xs text-stone-300 truncate">${escapeHtml(r.testName)}</span>
+              </div>
+              <div class="mt-2 h-1.5 w-full max-w-[180px] rounded-full bg-slate-800 overflow-hidden">
+                <div class="h-full rounded-full" style="width:${pct}%; background-color:${barColor};"></div>
+              </div>
+            </div>
+            <div class="shrink-0 flex items-center gap-3">
+              <div class="text-right">
+                <span class="font-score text-2xl font-extrabold leading-none tabular-nums text-white">${r.score}</span>
+                <span class="text-xs text-stone-300 ml-0.5">点</span>
+              </div>
+              <button type="button" data-delete-id="${r.id}" aria-label="削除" class="min-h-[38px] min-w-[38px] rounded-xl border border-rose-500/35 bg-rose-950/45 px-2.5 text-xs font-semibold text-rose-200 active:scale-95 hover:bg-rose-900/60 transition">
+                削除
+              </button>
+            </div>
+          `;
+          cardList.appendChild(card);
+        }
+
+        const tr = document.createElement('tr');
+        tr.className = 'hover:bg-slate-800/50 transition';
+        tr.innerHTML = `
+          <td class="px-4 py-3 text-xs text-stone-400">${r.seq}</td>
+          <td class="px-4 py-3 text-stone-100 whitespace-nowrap">${escapeHtml(r.year)}</td>
+          <td class="px-4 py-3 text-stone-100 whitespace-nowrap">${escapeHtml(r.date)}</td>
+          <td class="px-4 py-3 text-stone-200 whitespace-nowrap">${escapeHtml(r.testName)}</td>
+          <td class="px-4 py-3 whitespace-nowrap">
+            <span class="inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold ${badgeColor}">${escapeHtml(r.subject)}</span>
+          </td>
+          <td class="px-4 py-3 text-right whitespace-nowrap">
+            <span class="font-score text-lg font-extrabold tabular-nums text-white">${r.score}</span>
+            <span class="text-xs text-stone-300 ml-0.5">点</span>
+          </td>
+          <td class="px-4 py-3">
+            <div class="h-2 w-full rounded-full bg-slate-800 overflow-hidden">
+              <div class="h-full rounded-full transition-all" style="width:${pct}%; background-color:${barColor};"></div>
+            </div>
+          </td>
+          <td class="px-4 py-3 text-center whitespace-nowrap">
+            <button type="button" data-delete-id="${r.id}" class="rounded-lg border border-rose-500/35 bg-rose-950/45 px-2.5 py-1 text-xs font-semibold text-rose-200 hover:bg-rose-900/60 transition">
+              削除
+            </button>
+          </td>
+        `;
+        tbody.appendChild(tr);
+      });
+    }
+
+    function renderAll() {
+      updateYearOptions();
+      renderExamCountdown();
+      const filtered = getFilteredRecords();
+      renderStats(filtered);
+      renderChart(filtered);
+      renderTable(filtered);
+    }
+
+    function bindEvents() {
+      document.getElementById('filterYear').addEventListener('change', (e) => {
+        state.filterYear = e.target.value;
+        renderAll();
+      });
+
+      document.getElementById('filterSubject').addEventListener('change', (e) => {
+        state.filterSubject = e.target.value;
+        renderAll();
+      });
+
+      document.getElementById('chartType').addEventListener('change', (e) => {
+        state.chartType = e.target.value;
+        renderAll();
+      });
+
+      document.getElementById('yMaxSelect').addEventListener('change', (e) => {
+        state.yMax = e.target.value;
+        renderAll();
+      });
+
+      document.getElementById('addForm').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const year = document.getElementById('inputYear').value;
+        const date = document.getElementById('inputDate').value.trim();
+        const testName = document.getElementById('inputTestName').value.trim() || '過去問';
+        const subject = document.getElementById('inputSubject').value;
+        const score = Number(document.getElementById('inputScore').value);
+
+        if (!year || !date || Number.isNaN(score)) {
+          showToast('入力内容を確認してください。');
+          return;
+        }
+
+        state.records.push({ id: uid(), year, date, testName, subject, score, addedAt: Date.now() });
+        saveRecords();
+        document.getElementById('inputScore').value = '';
+        renderAll();
+        showToast('1件追加しました。');
+      });
+
+      document.getElementById('btnImportAppend').addEventListener('click', () => {
+        const text = document.getElementById('csvInput').value;
+        const parsed = parseCSV(text);
+        if (parsed.length === 0) {
+          showToast('取り込めるデータがありません。');
+          return;
+        }
+        state.records = [...state.records, ...parsed];
+        saveRecords();
+        document.getElementById('csvInput').value = '';
+        renderAll();
+        showToast(`${parsed.length}件を追記しました。`);
+      });
+
+      document.getElementById('btnImportReplace').addEventListener('click', () => {
+        const text = document.getElementById('csvInput').value;
+        const parsed = parseCSV(text);
+        if (parsed.length === 0) {
+          showToast('取り込めるデータがありません。');
+          return;
+        }
+        state.records = parsed;
+        saveRecords();
+        document.getElementById('csvInput').value = '';
+        renderAll();
+        showToast(`${parsed.length}件に置き換えました。`);
+      });
+
+      document.getElementById('btnClearAll').addEventListener('click', () => {
+        state.records = [];
+        state.filterYear = 'all';
+        state.filterSubject = 'all';
+        saveRecords();
+        renderAll();
+        showToast('全データを消去しました。');
+      });
+
+      const handleDeleteClick = (e) => {
+        const btn = e.target.closest('[data-delete-id]');
+        if (!btn) return;
+        const id = btn.dataset.deleteId;
+        state.records = state.records.filter((r) => r.id !== id);
+        saveRecords();
+        renderAll();
+        showToast('1件削除しました。');
+      };
+
+      document.getElementById('tableBody').addEventListener('click', handleDeleteClick);
+      const cardListEl = document.getElementById('cardList');
+      if (cardListEl) cardListEl.addEventListener('click', handleDeleteClick);
+    }
+
+    function setTodayInputDate() {
+      const el = document.getElementById('inputDate');
+      if (!el) return;
+      const now = new Date();
+      el.value = `${now.getMonth() + 1}/${now.getDate()}`;
+    }
+
+    window.addEventListener('load', () => {
+      loadRecords();
+      bindEvents();
+      setTodayInputDate();
+      renderAll();
+      setInterval(renderExamCountdown, 1000);
+    });
+
+    window.addEventListener('pagehide', () => saveRecords());
+    window.addEventListener('beforeunload', () => saveRecords());
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'hidden') {
+        saveRecords();
+      }
+    });
+  </script>
+</body>
+</html>
